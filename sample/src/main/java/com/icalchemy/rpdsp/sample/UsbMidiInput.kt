@@ -24,7 +24,7 @@ class UsbMidiInput(private val context: Context, private val engine: RpDspEngine
     private var selected: Endpoint? = null
     private var device: MidiDevice? = null
     private var port: MidiOutputPort? = null
-    @Volatile var status = "USB MIDI disconnected"
+    @Volatile var status = "Waiting for USB MIDI"
         private set
 
     private fun deviceCallback() = object : MidiManager.DeviceCallback() {
@@ -73,16 +73,32 @@ class UsbMidiInput(private val context: Context, private val engine: RpDspEngine
         } else {
             control.devices.map { Endpoint(it, false) }
         }
-        val endpoint = candidates.firstOrNull {
-            it.info.id !in excluded && it.info.type == MidiDeviceInfo.TYPE_USB && it.info.outputPortCount > 0
-        } ?: return
+        val controllers = candidates.filter { it.info.type == MidiDeviceInfo.TYPE_USB }
+        val endpoint = controllers.firstOrNull {
+            it.info.id !in excluded && it.info.outputPortCount > 0
+        }
+        if (endpoint == null) {
+            status = when {
+                excluded.isNotEmpty() -> "Could not open USB MIDI port"
+                controllers.isNotEmpty() -> "USB MIDI device has no output ports"
+                else -> "Connect a controller or choose MIDI in the phone’s USB settings for a computer"
+            }
+            return
+        }
+        status = "Opening USB MIDI port"
         selected = endpoint
         control.openDevice(endpoint.info, { opened ->
             if (!active || selected !== endpoint) {
                 opened?.close()
                 return@openDevice
             }
-            val source = opened?.openOutputPort(0)
+            // Some controllers put notes on a secondary port. Take the first
+            // available output if another app already has the primary one.
+            val source = opened?.let { controller ->
+                (0 until endpoint.info.outputPortCount).firstNotNullOfOrNull {
+                    controller.openOutputPort(it)
+                }
+            }
             if (source == null) {
                 opened?.close()
                 selected = null
@@ -93,7 +109,10 @@ class UsbMidiInput(private val context: Context, private val engine: RpDspEngine
             device = opened
             synchronized(this) { port = source }
             val transport = if (endpoint.ump) "USB UMP" else "USB MIDI 1"
-            status = "$transport connected"
+            val label = endpoint.info.properties.getString(MidiDeviceInfo.PROPERTY_NAME)
+                ?: endpoint.info.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT)
+                ?: "Port ${source.portNumber + 1}"
+            status = "$transport connected · $label"
             val packets = if (endpoint.ump) UmpStream(engine::sendUmp) else null
             source.connect(object : MidiReceiver() {
                 override fun onSend(data: ByteArray, offset: Int, count: Int, timestamp: Long) {

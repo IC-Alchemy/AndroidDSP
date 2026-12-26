@@ -108,7 +108,11 @@ class MainActivity : Activity() {
             override fun onStopTrackingTouch(bar: SeekBar) {}
         })
 
-        midiStatus = TextView(this).apply { text = "Audio stopped" }
+        midiStatus = TextView(this).apply {
+            text = "Audio stopped"
+            gravity = Gravity.CENTER
+            minLines = 2
+        }
         panel.addView(midiStatus)
         panel.addView(Piano(this) { if (playing) engine.sendKeyboard(it) }, MATCH_PARENT, dp(160))
     }
