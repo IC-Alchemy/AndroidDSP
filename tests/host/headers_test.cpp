@@ -1,0 +1,33 @@
+#include <rpdsp/algorithm.h>
+#include <rpdsp/analog_adsr.h>
+#include <rpdsp/analysis.h>
+#include <rpdsp/bbd_delay.h>
+#include <rpdsp/config.h>
+#include <rpdsp/dark_reverb.h>
+#include <rpdsp/delay_line.h>
+#include <rpdsp/DSPFunctions.h>
+#include <rpdsp/dynamics.h>
+#include <rpdsp/effects.h>
+#include <rpdsp/envelope.h>
+#include <rpdsp/filter.h>
+#include <rpdsp/frequency_shifter.h>
+#include <rpdsp/gate_pattern.h>
+#include <rpdsp/hypersaw.h>
+#include <rpdsp/interpolation.h>
+#include <rpdsp/joystick_recorder.h>
+#include <rpdsp/knob_bank.h>
+#include <rpdsp/ladder.h>
+#include <rpdsp/oscillator.h>
+#include <rpdsp/parameter_smoother.h>
+#include <rpdsp/parameter_track.h>
+#include <rpdsp/perf_meter.h>
+#include <rpdsp/pickup_knob.h>
+#include <rpdsp/realtime.h>
+#include <rpdsp/rhythm_sequencer.h>
+#include <rpdsp/scale_table.h>
+#include <rpdsp/tape_delay.h>
+#include <rpdsp/transport.h>
+#include <rpdsp/voice.h>
+#include <rpdsp/waveguide.h>
+
+int main() { return 0; }
