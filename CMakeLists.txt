@@ -37,6 +37,11 @@ if(ANDROID)
 endif()
 
 add_core()
+# The core compares block and sample-at-a-time results bit for bit. Contracting
+# individual multiplies changes rounding when only one loop gets vectorized.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(rpdsp INTERFACE -ffp-contract=off)
+endif()
 target_include_directories(rpdsp INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 if(RPDSP_CPU STREQUAL "android_arm64")
     target_compile_options(rpdsp INTERFACE -march=armv8-a+simd)
