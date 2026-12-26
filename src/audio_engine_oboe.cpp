@@ -31,6 +31,8 @@ struct AudioEngine::State final : oboe::AudioStreamDataCallback,
         float value;
     };
     ParamQueue<Param, 128> params;
+    MidiRouter midi;
+    MidiRouter keyboard;
     std::atomic<uint64_t> blocks{0};
     std::atomic<float> peak[2]{};
     std::atomic<float> rms[2]{};
@@ -84,9 +86,35 @@ struct AudioEngine::State final : oboe::AudioStreamDataCallback,
     }
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override {
+        const auto block = blocks.fetch_add(1, std::memory_order_relaxed) + 1;
+        const bool lostMidi = midi.takeOverflow();
+        const bool lostKey = keyboard.takeOverflow();
+        const auto midiCount = midi.size();
+        const auto keyboardCount = keyboard.size();
         Param param;
         for (auto count = params.size(); count > 0 && params.pop(param); --count) {
             graph->setParam(param.id, param.value);
+        }
+
+        auto drain = [&](MidiRouter& router, std::size_t count) {
+            MidiEvent event;
+            while (count > 0 && router.pop(event)) {
+                // A send can span the boundary between enqueue and the callback.
+                // Report the block that will actually render the note.
+                event.block = block;
+                graph->onMidi(event);
+                --count;
+            }
+        };
+        drain(midi, midiCount);
+        drain(keyboard, keyboardCount);
+        if (lostMidi || lostKey) {
+            // A dropped release must not leave the oscillator sounding.
+            MidiEvent allNotesOff{};
+            allNotesOff.block = block;
+            allNotesOff.status = 0xb0;
+            allNotesOff.data1 = 123;
+            graph->onMidi(allNotesOff);
         }
 
         auto* output = static_cast<float*>(data);
@@ -102,7 +130,6 @@ struct AudioEngine::State final : oboe::AudioStreamDataCallback,
             peak[ch].store(maximum, std::memory_order_relaxed);
             rms[ch].store(std::sqrt(sum / frames), std::memory_order_relaxed);
         }
-        blocks.fetch_add(1, std::memory_order_relaxed);
         return oboe::DataCallbackResult::Continue;
     }
 };
@@ -126,11 +153,23 @@ void AudioEngine::stop() {
     std::lock_guard lock(state_->control);
     state_->close();
     state_->params.clear();
+    state_->midi.clear();
+    state_->keyboard.clear();
 }
 
 bool AudioEngine::setParam(int32_t id, float value) {
     std::lock_guard lock(state_->control);
     return std::isfinite(value) && state_->params.push({id, value});
+}
+
+bool AudioEngine::sendMidi(const uint8_t* bytes, std::size_t count) {
+    std::lock_guard lock(state_->control);
+    return state_->stream && state_->midi.sendMidi(bytes, count, state_->blocks.load(std::memory_order_relaxed) + 1);
+}
+
+bool AudioEngine::sendKeyboard(const uint8_t* bytes, std::size_t count) {
+    std::lock_guard lock(state_->control);
+    return state_->stream && state_->keyboard.sendMidi(bytes, count, state_->blocks.load(std::memory_order_relaxed) + 1);
 }
 
 Levels AudioEngine::getLevels() const {
@@ -147,6 +186,7 @@ EngineStats AudioEngine::getStats() const {
     EngineStats stats;
     stats.blocks = state_->blocks.load(std::memory_order_relaxed);
     stats.recoveries = state_->recoveries;
+    stats.transport = state_->midi.transport();
     if (state_->stream) {
         stats.format = state_->format;
         const auto xruns = state_->stream->getXRunCount();

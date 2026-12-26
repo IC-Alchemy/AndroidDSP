@@ -21,11 +21,14 @@ class MainActivity : Activity() {
     private lateinit var knob: CutoffKnob
     private lateinit var meter: ProgressBar
     private lateinit var status: TextView
+    private lateinit var midiStatus: TextView
+    private var usb: UsbMidiInput? = null
 
     private val refresh = object : Runnable {
         override fun run() {
             val levels = engine.getLevels()
             meter.progress = (1000 * maxOf(levels[0], levels[2])).roundToInt()
+            if (midiStatus.text != usb?.status) midiStatus.text = usb?.status
             meter.postDelayed(this, 40)
         }
     }
@@ -74,6 +77,10 @@ class MainActivity : Activity() {
             override fun onStartTrackingTouch(bar: SeekBar) {}
             override fun onStopTrackingTouch(bar: SeekBar) {}
         })
+
+        midiStatus = TextView(this).apply { text = "Audio stopped" }
+        panel.addView(midiStatus)
+        panel.addView(Piano(this) { if (playing) engine.sendKeyboard(it) }, MATCH_PARENT, dp(160))
     }
 
     private fun startAudio() {
@@ -86,6 +93,7 @@ class MainActivity : Activity() {
         engine.setParam(0, knob.cutoffHz.toFloat())
         val stats = engine.getStats()
         status.text = "${stats[0]} Hz   ·   ${stats[1]} frames per burst"
+        usb = UsbMidiInput(this, engine).apply { start() }
         meter.post(refresh)
     }
 
@@ -93,6 +101,9 @@ class MainActivity : Activity() {
         if (!playing) return
         playing = false
         meter.removeCallbacks(refresh)
+        usb?.close()
+        usb = null
+        midiStatus.text = "Audio stopped"
         engine.stop()
         toggle.text = "Start"
         meter.progress = 0

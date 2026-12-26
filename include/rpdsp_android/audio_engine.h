@@ -3,6 +3,7 @@
 #include "engine_config.h"
 
 #include <memory>
+#include <cstddef>
 
 namespace rpdsp_android {
 
@@ -14,6 +15,7 @@ public:
 
     // Realtime methods. Avoid locks, allocation and calls into the VM.
     virtual void setParam(int32_t id, float value) noexcept = 0;
+    virtual void onMidi(const MidiEvent&) noexcept {}
     virtual void process(float* interleavedOutput, int32_t frames) noexcept = 0;
 };
 
@@ -27,6 +29,9 @@ public:
     bool start();
     void stop();
     bool setParam(int32_t id, float value);
+    // Byte stream and local keyboard have independent running status.
+    bool sendMidi(const uint8_t* bytes, std::size_t count);
+    bool sendKeyboard(const uint8_t* bytes, std::size_t count);
     Levels getLevels() const;
     EngineStats getStats() const;
 

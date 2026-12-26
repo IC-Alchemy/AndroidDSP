@@ -50,10 +50,11 @@ class ParamQueue {
     return index == Capacity ? 0 : index + 1;
   }
 
-  // The spare slot distinguishes a full ring from an empty ring.
+  // Keep the producer and consumer indices apart. The spare slot
+  // distinguishes a full ring from an empty ring.
+  std::atomic<std::size_t> read_{0};
   std::array<T, Capacity + 1> items_{};
-  alignas(64) std::atomic<std::size_t> read_{0};
-  alignas(64) std::atomic<std::size_t> write_{0};
+  std::atomic<std::size_t> write_{0};
 };
 
 }  // namespace rpdsp_android
