@@ -23,10 +23,30 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var midiStatus: TextView
     private var usb: UsbMidiInput? = null
+    private var checkStarted = 0L
+    private var initialXruns = 0L
+    private var lastUpdate = 0L
 
     private val refresh = object : Runnable {
         override fun run() {
             val levels = engine.getLevels()
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastUpdate >= 1000) {
+                lastUpdate = now
+                val stats = engine.getStats()
+                val elapsed = (now - checkStarted) / 1000
+                val checking = checkStarted != 0L
+                if (checking && elapsed >= 300) {
+                    engine.sendKeyboard(byteArrayOf(0x80.toByte(), 60, 0))
+                    checkStarted = 0L
+                    android.util.Log.i("rpDSPCheck", "Completed 300 s: ${stats.contentToString()}")
+                }
+                val xruns = if (stats[2] < 0) "n/a" else (stats[2] - initialXruns).toString()
+                val latency = if (stats[4] < 0) "n/a" else "${stats[4] / 1000f} ms"
+                val check = if (checking) "   ${elapsed.coerceAtMost(300)}/300 s" else ""
+                status.text = "${stats[0]} Hz   ·   ${stats[1]} frames   ·   $latency\n" +
+                    "Xruns  $xruns   ·   Restarts  ${stats[6]}$check"
+            }
             meter.progress = (1000 * maxOf(levels[0], levels[2])).roundToInt()
             if (midiStatus.text != usb?.status) midiStatus.text = usb?.status
             meter.postDelayed(this, 40)
@@ -53,6 +73,16 @@ class MainActivity : Activity() {
         toggle = Button(this).apply {
             text = "Start"
             setOnClickListener { if (playing) stopAudio() else startAudio() }
+            // Long press starts the five-minute listening check at low velocity.
+            setOnLongClickListener {
+                if (!playing) {
+                    startAudio()
+                    if (playing && engine.sendKeyboard(byteArrayOf(0x90.toByte(), 60, 24))) {
+                        checkStarted = android.os.SystemClock.elapsedRealtime()
+                    }
+                }
+                true
+            }
         }
         panel.addView(toggle, MATCH_PARENT, WRAP_CONTENT)
         status = TextView(this).apply { gravity = Gravity.CENTER }
@@ -89,10 +119,12 @@ class MainActivity : Activity() {
             return
         }
         playing = true
+        toggle.keepScreenOn = true
         toggle.text = "Stop"
         engine.setParam(0, knob.cutoffHz.toFloat())
         val stats = engine.getStats()
-        status.text = "${stats[0]} Hz   ·   ${stats[1]} frames per burst"
+        initialXruns = stats[2]
+        lastUpdate = 0L
         usb = UsbMidiInput(this, engine).apply { start() }
         meter.post(refresh)
     }
@@ -100,6 +132,8 @@ class MainActivity : Activity() {
     private fun stopAudio() {
         if (!playing) return
         playing = false
+        toggle.keepScreenOn = false
+        checkStarted = 0L
         meter.removeCallbacks(refresh)
         usb?.close()
         usb = null

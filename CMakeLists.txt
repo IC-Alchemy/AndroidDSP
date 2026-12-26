@@ -37,6 +37,11 @@ if(ANDROID)
 endif()
 
 add_core()
+# The core compares block and sample-at-a-time results bit for bit. Contracting
+# individual multiplies changes rounding when only one loop gets vectorized.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(rpdsp INTERFACE -ffp-contract=off)
+endif()
 target_include_directories(rpdsp INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 if(RPDSP_CPU STREQUAL "android_arm64")
     target_compile_options(rpdsp INTERFACE -march=armv8-a+simd)
@@ -47,13 +52,17 @@ endif()
 
 option(RPDSP_ANDROID_RUNTIME "Build the Oboe engine and JNI adapter" ${ANDROID})
 if(RPDSP_ANDROID_TESTS OR (ANDROID AND RPDSP_ANDROID_RUNTIME))
-    add_library(rpdsp_midi STATIC src/midi_router.cpp)
+    add_library(rpdsp_midi STATIC src/midi_router.cpp src/ump_convert.cpp)
     target_link_libraries(rpdsp_midi PUBLIC rpdsp)
     set_target_properties(rpdsp_midi PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endif()
 
 if(ANDROID AND RPDSP_ANDROID_RUNTIME)
-    find_package(oboe REQUIRED CONFIG)
+    # A CMake-only consumer can supply Oboe as a subproject. Gradle supplies
+    # the same target from its Prefab dependency.
+    if(NOT TARGET oboe::oboe)
+        find_package(oboe REQUIRED CONFIG)
+    endif()
     add_library(rpdsp_android SHARED src/audio_engine_oboe.cpp src/jni_bridge.cpp)
     target_link_libraries(rpdsp_android PUBLIC rpdsp)
     target_link_libraries(rpdsp_android PRIVATE rpdsp_midi oboe::oboe android log)
@@ -79,4 +88,6 @@ if(RPDSP_ANDROID_TESTS)
     platform_test(midi_router_test)
     target_link_libraries(midi_router_test PRIVATE rpdsp_midi)
     platform_test(graph_test)
+    platform_test(ump_convert_test)
+    target_link_libraries(ump_convert_test PRIVATE rpdsp_midi)
 endif()

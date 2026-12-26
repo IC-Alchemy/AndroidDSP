@@ -2,8 +2,8 @@
 
 #include "engine_config.h"
 
-#include <memory>
 #include <cstddef>
+#include <memory>
 
 namespace rpdsp_android {
 
@@ -31,6 +31,8 @@ public:
     bool setParam(int32_t id, float value);
     // Byte stream and local keyboard have independent running status.
     bool sendMidi(const uint8_t* bytes, std::size_t count);
+    // Host-order words, including all words of each UMP packet.
+    bool sendUmp(const uint32_t* words, std::size_t count);
     bool sendKeyboard(const uint8_t* bytes, std::size_t count);
     Levels getLevels() const;
     EngineStats getStats() const;
