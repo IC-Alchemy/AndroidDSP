@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "rpDSPAndroid"
-include(":android-library")
+include(":android-library", ":sample")
