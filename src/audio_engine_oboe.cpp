@@ -167,6 +167,11 @@ bool AudioEngine::sendMidi(const uint8_t* bytes, std::size_t count) {
     return state_->stream && state_->midi.sendMidi(bytes, count, state_->blocks.load(std::memory_order_relaxed) + 1);
 }
 
+bool AudioEngine::sendUmp(const uint32_t* words, std::size_t count) {
+    std::lock_guard lock(state_->control);
+    return state_->stream && state_->midi.sendUmp(words, count, state_->blocks.load(std::memory_order_relaxed) + 1);
+}
+
 bool AudioEngine::sendKeyboard(const uint8_t* bytes, std::size_t count) {
     std::lock_guard lock(state_->control);
     return state_->stream && state_->keyboard.sendMidi(bytes, count, state_->blocks.load(std::memory_order_relaxed) + 1);

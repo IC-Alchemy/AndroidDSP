@@ -12,6 +12,10 @@ data class EngineConfig(val channels: Int = 2) {
  * threads can safely share the native queues. Audio never enters this class.
  */
 class RpDspEngine @JvmOverloads constructor(config: EngineConfig = EngineConfig()) : AutoCloseable {
+    companion object {
+        const val API_VERSION = 1
+    }
+
     private var handle = NativeBridge.createEngine(config.channels).also {
         check(it != 0L) { "Could not create audio engine" }
     }
@@ -37,6 +41,10 @@ class RpDspEngine @JvmOverloads constructor(config: EngineConfig = EngineConfig(
     @Synchronized
     fun sendKeyboard(bytes: ByteArray): Boolean = NativeBridge.sendKeyboard(liveHandle(), bytes)
 
+    /** Complete UMP packets in host-order words. Use [UmpStream] for Android MIDI bytes. */
+    @Synchronized
+    fun sendUmp(words: IntArray): Boolean = NativeBridge.sendUmp(liveHandle(), words)
+
     /** Interleaved peak and RMS for each channel, left first. */
     @Synchronized
     fun getLevels(): FloatArray = NativeBridge.getLevels(liveHandle())
@@ -44,7 +52,8 @@ class RpDspEngine @JvmOverloads constructor(config: EngineConfig = EngineConfig(
     /**
      * Sample rate (Hz), burst (frames), xrun count, processed block count,
      * latency (microseconds), input transport flags and recovery count.
-     * Unavailable xrun and latency measurements read -1.
+     * Unavailable xrun and latency measurements read -1. Bit 0 marks a MIDI 1
+     * byte stream and bit 1 marks UMP. UMP can contain MIDI 1 or MIDI 2 events.
      */
     @Synchronized
     fun getStats(): LongArray = NativeBridge.getStats(liveHandle())
@@ -75,6 +84,7 @@ internal object NativeBridge {
     external fun setParam(handle: Long, paramId: Int, value: Float): Boolean
     external fun sendMidi(handle: Long, bytes: ByteArray): Boolean
     external fun sendKeyboard(handle: Long, bytes: ByteArray): Boolean
+    external fun sendUmp(handle: Long, words: IntArray): Boolean
     external fun getLevels(handle: Long): FloatArray
     external fun getStats(handle: Long): LongArray
 }

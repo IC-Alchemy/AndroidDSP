@@ -99,3 +99,15 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_icalchemy_rpdsp_NativeBridge_sendKeyboard(JNIEnv* env, jobject, jlong handle, jbyteArray bytes) {
     return sendBytes(env, handle, bytes, true);
 }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_icalchemy_rpdsp_NativeBridge_sendUmp(JNIEnv* env, jobject, jlong handle, jintArray words) {
+    auto engine = lookup(handle);
+    if (!engine || !words) return false;
+    const auto count = env->GetArrayLength(words);
+    auto* data = env->GetIntArrayElements(words, nullptr);
+    if (!data) return false;
+    const bool ok = engine->sendUmp(reinterpret_cast<const uint32_t*>(data), count);
+    env->ReleaseIntArrayElements(words, data, JNI_ABORT);
+    return ok;
+}
