@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.software.midi" android:required="false" />
     <application
         android:label="rpDSP"
         android:theme="@android:style/Theme.Material.NoActionBar">

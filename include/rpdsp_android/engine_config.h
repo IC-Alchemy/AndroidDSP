@@ -1,5 +1,7 @@
 #pragma once
 
+#include "midi_router.h"
+
 #include <cstdint>
 
 namespace rpdsp_android {
@@ -24,6 +26,7 @@ struct EngineStats {
     int32_t xruns = -1;
     uint64_t blocks = 0;
     int64_t latencyUs = -1;
+    MidiTransport transport = MidiTransport::None;
     uint32_t recoveries = 0;
 };
 

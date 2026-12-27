@@ -29,6 +29,14 @@ class RpDspEngine @JvmOverloads constructor(config: EngineConfig = EngineConfig(
     fun setParam(paramId: Int, value: Float): Boolean =
         NativeBridge.setParam(liveHandle(), paramId, value)
 
+    /** Forward one MIDI 1.0 byte stream, including partial messages and running status. */
+    @Synchronized
+    fun sendMidi(bytes: ByteArray): Boolean = NativeBridge.sendMidi(liveHandle(), bytes)
+
+    /** Send local key events independently of a connected device's running status. */
+    @Synchronized
+    fun sendKeyboard(bytes: ByteArray): Boolean = NativeBridge.sendKeyboard(liveHandle(), bytes)
+
     /** Interleaved peak and RMS for each channel, left first. */
     @Synchronized
     fun getLevels(): FloatArray = NativeBridge.getLevels(liveHandle())
@@ -65,6 +73,8 @@ internal object NativeBridge {
     external fun start(handle: Long): Boolean
     external fun stop(handle: Long)
     external fun setParam(handle: Long, paramId: Int, value: Float): Boolean
+    external fun sendMidi(handle: Long, bytes: ByteArray): Boolean
+    external fun sendKeyboard(handle: Long, bytes: ByteArray): Boolean
     external fun getLevels(handle: Long): FloatArray
     external fun getStats(handle: Long): LongArray
 }

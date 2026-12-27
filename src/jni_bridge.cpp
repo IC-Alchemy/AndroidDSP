@@ -69,8 +69,33 @@ Java_com_icalchemy_rpdsp_NativeBridge_getStats(JNIEnv* env, jobject, jlong handl
     auto engine = lookup(handle);
     const auto stats = engine ? engine->getStats() : EngineStats{};
     const jlong values[] = {stats.format.sampleRate, stats.format.framesPerBurst, stats.xruns,
-                            static_cast<jlong>(stats.blocks), stats.latencyUs, 0, stats.recoveries};
+                            static_cast<jlong>(stats.blocks), stats.latencyUs,
+                            static_cast<jlong>(stats.transport), stats.recoveries};
     auto result = env->NewLongArray(7);
     if (result) env->SetLongArrayRegion(result, 0, 7, values);
     return result;
+}
+
+namespace {
+bool sendBytes(JNIEnv* env, jlong handle, jbyteArray bytes, bool keyboard) {
+    auto engine = lookup(handle);
+    if (!engine || !bytes) return false;
+    const auto count = env->GetArrayLength(bytes);
+    auto* data = env->GetByteArrayElements(bytes, nullptr);
+    if (!data) return false;
+    const auto* payload = reinterpret_cast<const uint8_t*>(data);
+    const bool ok = keyboard ? engine->sendKeyboard(payload, count) : engine->sendMidi(payload, count);
+    env->ReleaseByteArrayElements(bytes, data, JNI_ABORT);
+    return ok;
+}
+}  // namespace
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_icalchemy_rpdsp_NativeBridge_sendMidi(JNIEnv* env, jobject, jlong handle, jbyteArray bytes) {
+    return sendBytes(env, handle, bytes, false);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_icalchemy_rpdsp_NativeBridge_sendKeyboard(JNIEnv* env, jobject, jlong handle, jbyteArray bytes) {
+    return sendBytes(env, handle, bytes, true);
 }
